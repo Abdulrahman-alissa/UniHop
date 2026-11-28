@@ -20,11 +20,22 @@ export function StoreProvider({ children }) {
   // "loading" (first fetch) | "ready" | "error" (API unreachable)
   const [boot, setBoot] = useState({ state: "loading", error: "" });
   const [toasts, setToasts] = useState([]);
-  const [theme, setTheme] = useState(() => (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem("unihop-theme");
+      if (saved === "dark" || saved === "light") return saved;
+    } catch {}
+    return "light";
+  });
   const userRef = useRef(null);
   userRef.current = currentUser;
 
-  useEffect(() => { document.documentElement.classList.toggle("dark", theme === "dark"); }, [theme]);
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    try {
+      localStorage.setItem("unihop-theme", theme);
+    } catch {}
+  }, [theme]);
 
   const toast = useCallback((type, title, description) => {
     const id = `t${counter++}`;

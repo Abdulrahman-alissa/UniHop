@@ -32,6 +32,6 @@ export function Modal({ open, onClose, title, description, children, footer }) {
 export function ConfirmDialog({ open, onClose, title, description, confirmLabel, onConfirm }) {
   return (
     <Modal open={open} onClose={onClose} title={title} description={description}
-      footer={<div className="grid grid-cols-2 gap-2"><Button variant="outline" onClick={onClose}>Keep it</Button><Button variant="danger" onClick={() => { onConfirm(); onClose(); }}>{confirmLabel}</Button></div>} />
+      footer={<div className="grid grid-cols-2 gap-2"><Button variant="outline" onClick={onClose}>Keep it</Button><Button variant="danger" onClick={async () => { await onConfirm(); onClose(); }}>{confirmLabel}</Button></div>} />
   );
 }
