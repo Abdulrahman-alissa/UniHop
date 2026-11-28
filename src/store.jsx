@@ -134,11 +134,47 @@ export function StoreProvider({ children }) {
     return r.ok ? ok({ rideId: r.data.id }) : r;
   };
   const updateRide = (id, draft) => mutate(() => api.put(`/rides/${id}`, draft));
-  const setRideStatus = (id, status) => mutate(() => api.patch(`/rides/${id}/status`, { status }));
+  const setRideStatus = async (id, status) => {
+    const result = await mutate(() => api.patch(`/rides/${id}/status`, { status }));
+    if (!result.ok) return result;
+
+    setRides((current) =>
+      current.map((ride) => ride.id === id ? { ...ride, ...result.data } : ride)
+    );
+
+    if (status === "cancelled") {
+      setMyBookings((current) => ({
+        asPassenger: current.asPassenger.map((booking) =>
+          booking.rideId === id && live(booking) ? { ...booking, status: "cancelled" } : booking
+        ),
+        asDriver: current.asDriver.map((booking) =>
+          booking.rideId === id && live(booking) ? { ...booking, status: "cancelled" } : booking
+        ),
+      }));
+    }
+
+    return result;
+  };
 
   // Bookings --------------------------------------------------------------
   const bookRide = (rideId, seats, note) => mutate(() => api.post(`/rides/${rideId}/bookings`, { seats, note: note.trim() }));
-  const cancelBooking = (id) => mutate(() => api.patch(`/bookings/${id}/status`, { status: "cancelled" }));
+
+  const cancelBooking = async (id) => {
+    const result = await mutate(() => api.patch(`/bookings/${id}/status`, { status: "cancelled" }));
+    if (!result.ok) return result;
+
+    setMyBookings((current) => ({
+      asPassenger: current.asPassenger.map((booking) =>
+        booking.id === id ? { ...booking, ...result.data } : booking
+      ),
+      asDriver: current.asDriver.map((booking) =>
+        booking.id === id ? { ...booking, ...result.data } : booking
+      ),
+    }));
+
+    return result;
+  };
+
   const respondToBooking = (id, status) => mutate(() => api.patch(`/bookings/${id}/status`, { status }));
 
   // Saved rides: optimistic update, rolled back if the server says no
