@@ -20,11 +20,23 @@ export function StoreProvider({ children }) {
   // "loading" (first fetch) | "ready" | "error" (API unreachable)
   const [boot, setBoot] = useState({ state: "loading", error: "" });
   const [toasts, setToasts] = useState([]);
-  const [theme, setTheme] = useState(() => (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem("unihop-theme");
+      if (saved === "dark" || saved === "light") return saved;
+    } catch {}
+    return "light";
+  });
   const userRef = useRef(null);
+  const refreshSequence = useRef(0);
   userRef.current = currentUser;
 
-  useEffect(() => { document.documentElement.classList.toggle("dark", theme === "dark"); }, [theme]);
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    try {
+      localStorage.setItem("unihop-theme", theme);
+    } catch {}
+  }, [theme]);
 
   const toast = useCallback((type, title, description) => {
     const id = `t${counter++}`;
@@ -34,11 +46,13 @@ export function StoreProvider({ children }) {
 
   /** Re-download rides (and, when signed in, my bookings and saved rides). */
   const refresh = useCallback(async (signedIn = Boolean(userRef.current)) => {
+    const sequence = ++refreshSequence.current;
     const [r, b, s] = await Promise.all([
       api.get("/rides?limit=500"),
       signedIn ? api.get("/bookings/mine") : EMPTY_BOOKINGS,
       signedIn ? api.get("/saved") : [],
     ]);
+    if (sequence !== refreshSequence.current) return;
     setRides(r); setMyBookings(b); setSaved(s);
   }, []);
 

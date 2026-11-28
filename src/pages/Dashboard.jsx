@@ -19,8 +19,8 @@ export default function Dashboard() {
   if (!currentUser) return <Navigate to="/auth?next=%2Fdashboard" replace />;
 
   const posted = ridesByDriver(currentUser.id);
-  const booked = bookingsByPassenger().filter((b) => b.status !== "cancelled");
-  const incoming = bookingsForDriver().filter((b) => b.status !== "cancelled");
+  const booked = bookingsByPassenger();
+  const incoming = bookingsForDriver();
   const saved = ridesWithDrivers.filter((r) => savedRideIds.includes(r.id));
   const pending = incoming.filter((b) => b.status === "pending").length;
   const counts = { posted: posted.length, booked: booked.length, requests: incoming.length, saved: saved.length };
@@ -110,7 +110,7 @@ export default function Dashboard() {
                   {b.note && <p className="mt-3 rounded-xl bg-secondary p-3 text-sm">Your note: {b.note}</p>}
                   <div className="mt-4 flex flex-wrap gap-2">
                     <ButtonLink to={`/rides/${b.ride.id}`} variant="outline" size="sm">Ride details</ButtonLink>
-                    <Button variant="ghost" size="sm" icon={<XCircle className="h-4 w-4" aria-hidden />} onClick={() => setTarget({ kind: "booking", id: b.id, label: `${routeOf(b.ride).from} to ${routeOf(b.ride).to}` })}>Cancel booking</Button>
+                    {b.status !== "cancelled" && <Button variant="ghost" size="sm" icon={<XCircle className="h-4 w-4" aria-hidden />} onClick={() => setTarget({ kind: "booking", id: b.id, label: `${routeOf(b.ride).from} to ${routeOf(b.ride).to}` })}>Cancel booking</Button>}
                   </div>
                 </li>))}</ul>
             )}
@@ -132,8 +132,8 @@ export default function Dashboard() {
                   </div>
                   <BookingStatusBadge status={b.status} />
                   <div className="flex gap-2">
-                    <Button size="sm" icon={<CheckCircle2 className="h-4 w-4" aria-hidden />} disabled={b.status === "confirmed"} onClick={async () => { const r = await respondToBooking(b.id, "confirmed"); toast(r.ok ? "success" : "error", r.ok ? "Request confirmed" : r.error, r.ok ? `${b.passenger.name} is on your ride.` : undefined); }}>Confirm</Button>
-                    <Button variant="outline" size="sm" disabled={b.status === "declined"} onClick={async () => { const r = await respondToBooking(b.id, "declined"); toast(r.ok ? "info" : "error", r.ok ? "Request declined" : r.error, r.ok ? "The seat went back to the board." : undefined); }}>Decline</Button>
+                    <Button size="sm" icon={<CheckCircle2 className="h-4 w-4" aria-hidden />} disabled={b.status === "confirmed" || b.status === "cancelled"} onClick={async () => { const r = await respondToBooking(b.id, "confirmed"); toast(r.ok ? "success" : "error", r.ok ? "Request confirmed" : r.error, r.ok ? `${b.passenger.name} is on your ride.` : undefined); }}>Confirm</Button>
+                    <Button variant="outline" size="sm" disabled={b.status === "declined" || b.status === "cancelled"} onClick={async () => { const r = await respondToBooking(b.id, "declined"); toast(r.ok ? "info" : "error", r.ok ? "Request declined" : r.error, r.ok ? "The seat went back to the board." : undefined); }}>Decline</Button>
                   </div>
                 </li>))}</ul>
             )}
