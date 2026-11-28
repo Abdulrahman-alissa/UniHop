@@ -28,6 +28,7 @@ export function StoreProvider({ children }) {
     return "light";
   });
   const userRef = useRef(null);
+  const refreshSequence = useRef(0);
   userRef.current = currentUser;
 
   useEffect(() => {
@@ -45,11 +46,13 @@ export function StoreProvider({ children }) {
 
   /** Re-download rides (and, when signed in, my bookings and saved rides). */
   const refresh = useCallback(async (signedIn = Boolean(userRef.current)) => {
+    const sequence = ++refreshSequence.current;
     const [r, b, s] = await Promise.all([
       api.get("/rides?limit=500"),
       signedIn ? api.get("/bookings/mine") : EMPTY_BOOKINGS,
       signedIn ? api.get("/saved") : [],
     ]);
+    if (sequence !== refreshSequence.current) return;
     setRides(r); setMyBookings(b); setSaved(s);
   }, []);
 

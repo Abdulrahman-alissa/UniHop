@@ -26,6 +26,7 @@ async function request(method, path, body) {
       method,
       headers: { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      cache: "no-store",
       signal: controller.signal,
     });
   } catch (err) {
