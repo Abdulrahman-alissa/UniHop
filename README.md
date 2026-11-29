@@ -9,11 +9,10 @@ Student ride-share for LAU Beirut and LAU Byblos. Students driving to campus pos
 | | Link |
 |---|---|
 | Live frontend | https://unihop-black.vercel.app |
-| Live backend API | _paste your Render URL here, e.g. https://unihop-api.onrender.com_ |
-| Swagger (API docs and testing) | _backend URL_`/api/docs` |
+| Live backend API | https://unihop-api.unihop-api-abdulrahman.workers.dev |
+| Swagger (API docs and testing) | https://unihop-api.unihop-api-abdulrahman.workers.dev/api/docs |
 | Repository | https://github.com/Abdulrahman-alissa/UniHop |
 
-> The free Render plan puts the API to sleep after inactivity. The first request can take up to a minute; the app shows a "waking up the server" message while it waits.
 
 **Demo logins** (password `carpool123` for all): `test.female@lau.edu`, `test.female2@lau.edu`, `test.male@lau.edu`, `test.male2@lau.edu`
 
@@ -40,8 +39,8 @@ Business rules enforced by the API:
 
 - **Frontend:** React 19, React Router (HashRouter), Tailwind CSS v4, Vite, lucide-react
 - **Backend:** Node.js, Express 5, `pg` (PostgreSQL), `bcrypt`, `jsonwebtoken`, `zod` (validation), `helmet`, `cors`, `morgan` (logging), `express-rate-limit`, `swagger-ui-express`
-- **Database:** PostgreSQL (hosted on Render or Neon)
-- **Deployment:** Render (API + database), Vercel (frontend)
+- **Database:** Neon-hosted PostgreSQL
+- **Deployment:** Cloudflare Workers (API), Neon (PostgreSQL database), Vercel (frontend)
 
 ## Project structure
 
@@ -57,7 +56,7 @@ UniHop/
 │   │   ├── docs/openapi.js   Swagger definition
 │   │   └── schemas.js    request validation (zod)
 │   └── test/api.test.js  integration tests (real PostgreSQL)
-├── render.yaml           Render blueprint (API + database)
+├── render.yaml           Legacy optional Render blueprint (separate from the production Neon setup)
 └── docs/                 team split, screenshots
 ```
 
@@ -106,9 +105,9 @@ cd backend && DATABASE_URL=postgresql://localhost/unihop_test npm test
 
 ## Deployment
 
-**Backend + database (Render):** push the repo, then Render > New > **Blueprint** and select it. `render.yaml` creates the web service (root `backend`) and a PostgreSQL database and generates `JWT_SECRET`. After the first deploy, set `CORS_ORIGIN` to the frontend URL. Without a blueprint: create a Render PostgreSQL, then a Web Service with root directory `backend`, build `npm install`, start `npm start`, and the variables above. (Neon or Supabase also work as the database: paste their connection string into `DATABASE_URL`.)
+**Backend (Cloudflare Workers) and database (Neon):** The live API is deployed at [https://unihop-api.unihop-api-abdulrahman.workers.dev](https://unihop-api.unihop-api-abdulrahman.workers.dev). The production database is PostgreSQL hosted on Neon. Configure the deployed backend with its Neon `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN` set to `https://unihop-black.vercel.app`, and the other required backend environment variables. Keep database credentials and JWT secrets private. The repository currently has no Wrangler configuration, so use the existing Cloudflare Worker deployment setup when managing the deployed API. The `render.yaml` file is retained as an optional legacy Render blueprint; using it provisions separate Render resources, not your Neon database.
 
-**Frontend (Vercel/Netlify):** build command `npm run build`, output `dist`, environment variable `VITE_API_URL` = the Render URL (no trailing slash). Redeploy after changing it. For GitHub Pages, add `VITE_API_URL` as an Actions repository variable.
+**Frontend (Vercel):** Build command `npm run build`, output directory `dist`, and environment variable `VITE_API_URL` = `https://unihop-api.unihop-api-abdulrahman.workers.dev` (no trailing slash). Redeploy after changing it.
 
 ## API documentation
 
@@ -119,7 +118,7 @@ Authentication: send `Authorization: Bearer <JWT>`. Errors always look like `{ "
 ### Auth
 | Method | Path | Auth | Body | Success |
 |---|---|---|---|---|
-| POST | `/api/auth/register` | no | `{ name, email (@lau.edu), password (8+, letters and numbers), campus, gender }` | `201 { token, user }` |
+| POST | `/api/auth/register` | no | `{ name, email (@lau.edu), password (8+, letters and numbers), phone, campus, gender }` | `201 { token, user }` |
 | POST | `/api/auth/login` | no | `{ email, password }` | `200 { token, user }` |
 | GET | `/api/auth/me` | yes | | `200 user` |
 
