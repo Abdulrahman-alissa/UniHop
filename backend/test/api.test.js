@@ -18,7 +18,7 @@ const call = async (method, path, { token, body } = {}) => {
   return { status: res.status, headers: res.headers, data: text ? JSON.parse(text) : null };
 };
 const register = async (name, gender, email = `${name.toLowerCase()}@lau.edu`) => {
-  const r = await call("POST", "/api/auth/register", { body: { name, email, password: "carpool123", campus: "LAU Beirut", gender } });
+  const r = await call("POST", "/api/auth/register", { body: { name, email, password: "carpool123", phone: "+961 70 000 000", campus: "LAU Beirut", gender } });
   assert.equal(r.status, 201);
   return { token: r.data.token, id: r.data.user.id };
 };
@@ -35,7 +35,9 @@ after(async () => { server.close(); await pool.end(); });
 
 test("auth: register, duplicate, validation, login, me, hashing", async () => {
   const sara = await register("Sara", "female");
-  assert.equal((await call("POST", "/api/auth/register", { body: { name: "Sara", email: "sara@lau.edu", password: "carpool123", campus: "LAU Beirut", gender: "female" } })).status, 409);
+  assert.equal((await call("POST", "/api/auth/register", { body: { name: "Sara", email: "sara@lau.edu", password: "carpool123", phone: "+961 70 000 000", campus: "LAU Beirut", gender: "female" } })).status, 409);
+  assert.equal((await call("POST", "/api/auth/register", { body: { name: "No Phone", email: "nophone@lau.edu", password: "carpool123", campus: "LAU Beirut", gender: "female" } })).status, 400);
+  assert.equal((await call("POST", "/api/auth/register", { body: { name: "Bad Phone", email: "badphone@lau.edu", password: "carpool123", phone: "abc123", campus: "LAU Beirut", gender: "female" } })).status, 400);
   assert.equal((await call("POST", "/api/auth/register", { body: { name: "X", email: "bad@gmail.com", password: "short", campus: "MIT", gender: "x" } })).status, 400);
   const bad = await call("POST", "/api/auth/login", { body: { email: "sara@lau.edu", password: "wrongpass1" } });
   assert.equal(bad.status, 401);
@@ -43,7 +45,9 @@ test("auth: register, duplicate, validation, login, me, hashing", async () => {
   const ok = await call("POST", "/api/auth/login", { body: { email: "SARA@lau.edu", password: "carpool123" } });
   assert.equal(ok.status, 200);
   assert.equal(ok.data.user.password_hash, undefined);
-  assert.equal((await call("GET", "/api/auth/me", { token: sara.token })).data.email, "sara@lau.edu");
+  const me = await call("GET", "/api/auth/me", { token: sara.token });
+  assert.equal(me.data.email, "sara@lau.edu");
+  assert.equal(me.data.phone, "+961 70 000 000");
   const { rows } = await query("SELECT password_hash FROM users WHERE email='sara@lau.edu'");
   assert.match(rows[0].password_hash, /^\$2[aby]\$/); // bcrypt
   assert.equal((await call("GET", "/api/auth/me", { token: "garbage" })).status, 401);

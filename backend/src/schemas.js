@@ -19,6 +19,15 @@ export const registerSchema = z.object({
   name: text(2, 80, "Name"),
   email,
   password,
+  phone: z.string({ error: "Phone number is required." })
+    .trim()
+    .min(7, "Enter a valid phone number.")
+    .max(25, "Phone number is too long.")
+    .regex(/^[0-9+\s()-]+$/, "Phone can only contain digits, spaces and + ( ) -")
+    .refine((v) => {
+      const digits = v.replace(/\D/g, "");
+      return digits.length >= 7 && digits.length <= 15;
+    }, "Enter a valid phone number (7–15 digits)."),
   campus: z.enum(CAMPUSES, { error: "Choose LAU Beirut or LAU Byblos." }),
   gender: z.enum(GENDERS, { error: "Choose girl or boy." }),
 });

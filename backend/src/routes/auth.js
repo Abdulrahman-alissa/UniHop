@@ -27,13 +27,13 @@ const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", config.bcryptRounds);
 
 /** POST /api/auth/register: create an account, hash the password with bcrypt, return a JWT. */
 router.post("/register", authLimiter, validateBody(registerSchema), async (req, res) => {
-  const { name, email, password, campus, gender } = req.body;
+  const { name, email, password, phone, campus, gender } = req.body;
   const exists = await query("SELECT 1 FROM users WHERE email = $1", [email]);
   if (exists.rowCount) throw new ApiError(409, "An account with this email already exists.", "EMAIL_TAKEN");
   const hash = await bcrypt.hash(password, config.bcryptRounds);
   const { rows } = await query(
-    `INSERT INTO users (id, name, email, password_hash, campus, gender) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-    [newId(), name, email, hash, campus, gender]
+    `INSERT INTO users (id, name, email, password_hash, phone, campus, gender) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+    [newId(), name, email, hash, phone, campus, gender]
   );
   res.status(201).json({ token: signToken(rows[0].id), user: privateUser(rows[0]) });
 });
