@@ -12,7 +12,7 @@ import { cn } from "../lib/cn";
 const TABS = [["posted", "Rides I posted", Car], ["booked", "My bookings", CalendarCheck], ["requests", "Requests", Users], ["saved", "Saved", Bookmark]];
 
 export default function Dashboard() {
-  const { currentUser, ridesByDriver, bookingsByPassenger, bookingsForDriver, ridesWithDrivers, savedRideIds, cancelBooking, respondToBooking, setRideStatus, toast } = useStore();
+  const { currentUser, ridesByDriver, bookingsByPassenger, bookingsForDriver, ridesWithDrivers, savedRideIds, cancelBooking, respondToBooking, setRideStatus, rateDriver, toast } = useStore();
   const [tab, setTab] = useState("posted");
   const [target, setTarget] = useState(null);
 
@@ -80,8 +80,14 @@ export default function Dashboard() {
                         <span>{formatPrice(r.pricePerSeat)}/seat</span>
                       </p>
                     </div>
-                    {r.status === "open" && <div className="flex gap-2">
+                    {r.status === "open" && <div className="flex flex-wrap gap-2">
                       <ButtonLink to={`/rides/${r.id}/edit`} variant="subtle" size="sm" icon={<Pencil className="h-4 w-4" aria-hidden />}>Edit</ButtonLink>
+                      {Date.now() >= new Date(r.returnAt || r.departAt).getTime() && (
+                        <Button size="sm" onClick={async () => {
+                          const result = await setRideStatus(r.id, "completed");
+                          toast(result.ok ? "success" : "error", result.ok ? "Ride marked completed" : result.error);
+                        }}>Mark as completed</Button>
+                      )}
                       <Button variant="danger" size="sm" icon={<Trash2 className="h-4 w-4" aria-hidden />} onClick={() => setTarget({ kind: "ride", id: r.id, label: `${routeOf(r).from} to ${routeOf(r).to}` })}>Cancel</Button>
                     </div>}
                   </div>
@@ -106,7 +112,32 @@ export default function Dashboard() {
                     <p className="tnum text-right font-display text-xl font-extrabold">{formatPrice(b.ride.pricePerSeat * b.seats)}<span className="block text-xs font-medium text-muted-foreground">{b.seats} seat{b.seats > 1 && "s"}</span></p>
                   </div>
                   <div className="mt-4 flex items-center gap-3 border-t border-border pt-4"><Avatar name={b.ride.driver.name} size="sm" />
-                    <div className="min-w-0"><p className="truncate font-bold">{b.ride.driver.name}</p>{b.ride.driver.car && <p className="truncate text-sm text-muted-foreground">{b.ride.driver.car.color} {b.ride.driver.car.model} · {b.ride.driver.car.plate}</p>}</div></div>
+                    <div className="min-w-0"><p className="truncate font-bold">{b.ride.driver.name}</p>
+                      <p className="truncate text-sm text-muted-foreground">{[b.ride.driver.car?.color, b.ride.driver.car?.model].filter(Boolean).join(" ")}{b.ride.vehiclePlate ? ` · Plate ${b.ride.vehiclePlate}` : ""}</p>
+                    </div></div>
+                  {b.status === "confirmed" && b.ride.status === "completed" && (
+                    <div className="mt-4 rounded-xl bg-secondary p-3">
+                      {b.myRating != null ? (
+                        <p className="text-sm font-semibold">You rated this driver {b.myRating}/5</p>
+                      ) : (
+                        <>
+                          <p className="mb-2 text-sm font-semibold">Rate your driver</p>
+                          <div className="flex gap-1" role="group" aria-label="Rate this driver from 1 to 5 stars">
+                            {[1, 2, 3, 4, 5].map((value) => (
+                              <button key={value} type="button" aria-label={`Rate ${b.ride.driver.name} ${value} out of 5 stars`}
+                                className="grid min-h-10 min-w-10 place-items-center rounded-lg hover:bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                                onClick={async () => {
+                                  const result = await rateDriver(b.ride.id, value);
+                                  toast(result.ok ? "success" : "error", result.ok ? "Rating submitted" : result.error);
+                                }}>
+                                <Star className="h-5 w-5 fill-accent text-accent" aria-hidden />
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
                   {b.note && <p className="mt-3 rounded-xl bg-secondary p-3 text-sm">Your note: {b.note}</p>}
                   <div className="mt-4 flex flex-wrap gap-2">
                     <ButtonLink to={`/rides/${b.ride.id}`} variant="outline" size="sm">Ride details</ButtonLink>

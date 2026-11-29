@@ -29,13 +29,13 @@ export default function Driver() {
           <div className="min-w-0 flex-1">
             <h1 id="driver-name" className="font-display text-3xl font-extrabold">{driver.name}</h1>
             <p className="flex items-center gap-2 text-muted-foreground"><GraduationCap className="h-4 w-4" aria-hidden />{driver.gender === "female" ? "Girl" : "Boy"} · {driver.campus}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-3"><Stars value={driver.rating} count={car?.trips} />{driver.verified && <Badge tone="success"><ShieldCheck className="h-3 w-3" aria-hidden />LAU verified</Badge>}</div>
+            <div className="mt-2 flex flex-wrap items-center gap-3"><Stars value={driver.rating} count={driver.ratingCount} />{driver.verified && <Badge tone="success"><ShieldCheck className="h-3 w-3" aria-hidden />LAU verified</Badge>}</div>
           </div>
         </div>
         {driver.bio && <p className="mt-5 text-muted-foreground">{driver.bio}</p>}
         {car && (
           <dl className="mt-5 grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
-            <div><dt className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground"><CarFront className="h-4 w-4" aria-hidden />Vehicle</dt><dd className="mt-1 font-bold">{car.color} {car.make} {car.model}</dd><dd className="text-sm text-muted-foreground">Plate {car.plate}</dd></div>
+            <div><dt className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground"><CarFront className="h-4 w-4" aria-hidden />Vehicle</dt><dd className="mt-1 font-bold">{car.color} {car.make} {car.model}</dd></div>
             <div><dt className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground"><Languages className="h-4 w-4" aria-hidden />Speaks</dt><dd className="mt-1 font-bold">{car.languages.join(", ")}</dd><dd className="text-sm text-muted-foreground">{car.permitVerified ? "Campus permit on file" : "Permit pending"}</dd></div>
           </dl>
         )}

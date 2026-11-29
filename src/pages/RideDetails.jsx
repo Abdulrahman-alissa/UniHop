@@ -132,14 +132,15 @@ export default function RideDetails() {
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2 font-display text-lg font-extrabold"><Link to={`/drivers/${ride.driver.id}`} className="underline-offset-4 hover:underline">{ride.driver.name}</Link>{ride.driver.verified && <Badge tone="success"><ShieldCheck className="h-3 w-3" aria-hidden />LAU verified</Badge>}</p>
                 <p className="text-muted-foreground">{ride.driver.gender === "female" ? "Girl" : "Boy"} · {ride.driver.campus}</p>
-                <div className="mt-1"><Stars value={ride.driver.rating} count={car?.trips} /></div>
+                <div className="mt-1"><Stars value={ride.driver.rating} count={ride.driver.ratingCount} /></div>
               </div>
             </div>
             {ride.driver.bio && <p className="mt-4 text-muted-foreground">{ride.driver.bio}</p>}
-            {car && (
+            {(car || ride.vehiclePlate) && (
               <dl className="mt-5 grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
-                <div><dt className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground"><CarFront className="h-4 w-4" aria-hidden />Vehicle</dt><dd className="mt-1 font-bold">{car.color} {car.make} {car.model}</dd><dd className="text-sm text-muted-foreground">Plate {car.plate}</dd></div>
-                <div><dt className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground"><Languages className="h-4 w-4" aria-hidden />Speaks</dt><dd className="mt-1 font-bold">{car.languages.join(", ")}</dd><dd className="text-sm text-muted-foreground">{car.permitVerified ? "Campus permit on file" : "Permit pending"}</dd></div>
+                {car && <div><dt className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground"><CarFront className="h-4 w-4" aria-hidden />Vehicle</dt><dd className="mt-1 font-bold">{car.color} {car.make} {car.model}</dd></div>}
+                <div><dt className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Vehicle plate</dt><dd className="mt-1 font-bold">{ride.vehiclePlate}</dd></div>
+                {car && <div><dt className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground"><Languages className="h-4 w-4" aria-hidden />Speaks</dt><dd className="mt-1 font-bold">{car.languages.join(", ")}</dd><dd className="text-sm text-muted-foreground">{car.permitVerified ? "Campus permit on file" : "Permit pending"}</dd></div>}
               </dl>
             )}
           </Card>

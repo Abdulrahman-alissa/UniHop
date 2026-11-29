@@ -176,6 +176,7 @@ export function StoreProvider({ children }) {
   };
 
   const respondToBooking = (id, status) => mutate(() => api.patch(`/bookings/${id}/status`, { status }));
+  const rateDriver = (rideId, rating) => mutate(() => api.post(`/rides/${rideId}/rating`, { rating }));
 
   // Saved rides: optimistic update, rolled back if the server says no
   const toggleSaved = async (id) => {
@@ -193,7 +194,7 @@ export function StoreProvider({ children }) {
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
 
   return (
-    <Ctx.Provider value={{ boot, reload: loadAll, bookings, currentUser, theme, toggleTheme, toasts, toast, ridesWithDrivers, upcoming, getRideView, ridesByDriver, bookingsByPassenger, bookingsForDriver, canManageRide, canSee, savedRideIds, toggleSaved, login, register, logout: signOut, createRide, updateRide, setRideStatus, bookRide, cancelBooking, respondToBooking }}>
+    <Ctx.Provider value={{ boot, reload: loadAll, bookings, currentUser, theme, toggleTheme, toasts, toast, ridesWithDrivers, upcoming, getRideView, ridesByDriver, bookingsByPassenger, bookingsForDriver, canManageRide, canSee, savedRideIds, toggleSaved, login, register, logout: signOut, createRide, updateRide, setRideStatus, bookRide, cancelBooking, respondToBooking, rateDriver }}>
       {children}
     </Ctx.Provider>
   );

@@ -39,7 +39,7 @@ export const Stars = ({ value, count }) => (
   <span className="inline-flex items-center gap-1.5 text-sm" aria-label={value ? `${value.toFixed(1)} out of 5` : "No ratings yet"}>
     <Star className="h-4 w-4 fill-accent text-accent" aria-hidden />
     <span className="tnum font-bold">{value ? value.toFixed(1) : "New"}</span>
-    {count ? <span className="text-muted-foreground">({count} trips)</span> : null}
+    {count ? <span className="text-muted-foreground">({count} reviews)</span> : null}
   </span>
 );
 
