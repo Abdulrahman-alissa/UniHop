@@ -4,7 +4,7 @@ import { bookingFromRow, rideFromRow } from "../db/mappers.js";
 import { RIDE_SELECT, assertOwner, canSeeRide, findRideOr404, getRide } from "../db/rides.js";
 import { optionalAuth, requireAuth } from "../middleware/auth.js";
 import { validateBody, validateQuery } from "../middleware/validate.js";
-import { createBookingSchema, rideQuerySchema, rideSchema, rideStatusSchema } from "../schemas.js";
+import { createBookingSchema, driverRatingSchema, rideQuerySchema, rideSchema, rideStatusSchema } from "../schemas.js";
 import { ApiError, newId } from "../utils.js";
 
 const router = Router();
@@ -55,7 +55,7 @@ router.get("/:id", optionalAuth, async (req, res) => {
 });
 
 /** Insert/update column list shared by POST and PUT. */
-const rideColumns = (b) => [b.direction, b.girlsOnly, b.originArea, b.originLabel, b.campus, b.meetingPoint, b.departAt, b.returnAt, b.seatsTotal, b.pricePerSeat, b.notes, b.tags];
+const rideColumns = (b) => [b.direction, b.girlsOnly, b.originArea, b.originLabel, b.campus, b.meetingPoint, b.vehiclePlate, b.departAt, b.returnAt, b.seatsTotal, b.pricePerSeat, b.notes, b.tags];
 
 function assertSchedule(body) {
   // 60 s of slack so a ride "leaving now" is accepted.
@@ -69,8 +69,8 @@ router.post("/", requireAuth, validateBody(rideSchema), async (req, res) => {
   if (b.girlsOnly && req.user.gender !== "female") throw new ApiError(403, "Only girl drivers can post girls-only rides.", "FORBIDDEN");
   const id = newId();
   await query(
-    `INSERT INTO rides (id, driver_id, direction, girls_only, origin_area, origin_label, campus, meeting_point, depart_at, return_at, seats_total, price_per_seat, notes, tags)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+    `INSERT INTO rides (id, driver_id, direction, girls_only, origin_area, origin_label, campus, meeting_point, vehicle_plate, depart_at, return_at, seats_total, price_per_seat, notes, tags)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
     [id, req.user.id, ...rideColumns(b)]
   );
   res.status(201).json(await getRide({ query }, id));
@@ -91,7 +91,7 @@ router.put("/:id", requireAuth, validateBody(rideSchema), async (req, res) => {
     if (b.girlsOnly && req.user.gender !== "female") throw new ApiError(403, "Only girl drivers can post girls-only rides.", "FORBIDDEN");
     if (b.seatsTotal < ride.seatsBooked) throw new ApiError(409, `${ride.seatsBooked} seat(s) are already booked, so you can't offer fewer.`, "SEATS_BOOKED");
     await db.query(
-      `UPDATE rides SET direction=$2, girls_only=$3, origin_area=$4, origin_label=$5, campus=$6, meeting_point=$7, depart_at=$8, return_at=$9, seats_total=$10, price_per_seat=$11, notes=$12, tags=$13 WHERE id=$1`,
+      `UPDATE rides SET direction=$2, girls_only=$3, origin_area=$4, origin_label=$5, campus=$6, meeting_point=$7, vehicle_plate=$8, depart_at=$9, return_at=$10, seats_total=$11, price_per_seat=$12, notes=$13, tags=$14 WHERE id=$1`,
       [req.params.id, ...rideColumns(b)]
     );
     return getRide(db, req.params.id);
@@ -109,6 +109,9 @@ router.patch("/:id/status", requireAuth, validateBody(rideStatusSchema), async (
     const ride = await findRideOr404(db, req.params.id);
     assertOwner(ride, req.user);
     if (ride.status !== "open") throw new ApiError(409, `This ride is already ${ride.status}.`, "RIDE_NOT_OPEN");
+    if (req.body.status === "completed" && Date.parse(ride.returnAt || ride.departAt) > Date.now()) {
+      throw new ApiError(409, "You can mark this ride completed only after its scheduled end time.", "RIDE_NOT_FINISHED");
+    }
     await db.query("UPDATE rides SET status = $2 WHERE id = $1", [ride.id, req.body.status]);
     if (req.body.status === "cancelled") await db.query(`UPDATE bookings SET status = 'cancelled' WHERE ride_id = $1 AND status IN ${LIVE}`, [ride.id]);
     return getRide(db, ride.id);
@@ -162,6 +165,45 @@ router.post("/:id/bookings", requireAuth, validateBody(createBookingSchema), asy
     return rows[0];
   });
   res.status(201).json(bookingFromRow(booking));
+});
+
+
+// POST /api/rides/:id/rating: one rating from each confirmed passenger,
+// only after the driver has marked the ride completed.
+router.post("/:id/rating", requireAuth, validateBody(driverRatingSchema), async (req, res) => {
+  try {
+    const result = await withTransaction(async (db) => {
+      await db.query("SELECT 1 FROM rides WHERE id = $1 FOR UPDATE", [req.params.id]);
+      const ride = await findRideOr404(db, req.params.id);
+
+      if (ride.status !== "completed") {
+        throw new ApiError(409, "You can rate the driver after the ride is completed.", "RIDE_NOT_COMPLETED");
+      }
+      if (ride.driverId === req.user.id) {
+        throw new ApiError(403, "You cannot rate your own ride.", "FORBIDDEN");
+      }
+
+      const booking = await db.query(
+        "SELECT id FROM bookings WHERE ride_id = $1 AND passenger_id = $2 AND status = 'confirmed'",
+        [ride.id, req.user.id]
+      );
+      if (!booking.rows[0]) {
+        throw new ApiError(403, "Only passengers with a confirmed booking can rate this driver.", "RATING_NOT_ALLOWED");
+      }
+
+      await db.query(
+        "INSERT INTO driver_ratings (id, ride_id, passenger_id, rating) VALUES ($1, $2, $3, $4)",
+        [newId(), ride.id, req.user.id, req.body.rating]
+      );
+      return { rideId: ride.id, rating: req.body.rating };
+    });
+    res.status(201).json(result);
+  } catch (error) {
+    if (error.code === "23505") {
+      throw new ApiError(409, "You already rated this driver for this ride.", "ALREADY_RATED");
+    }
+    throw error;
+  }
 });
 
 export default router;

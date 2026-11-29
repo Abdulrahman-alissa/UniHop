@@ -57,3 +57,21 @@ CREATE TABLE IF NOT EXISTS saved_rides (
   ride_id TEXT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
   PRIMARY KEY (user_id, ride_id)
 );
+
+-- Phase 2: per-ride vehicle plate and passenger driver ratings.
+-- Safe to execute repeatedly; existing records are preserved.
+ALTER TABLE rides
+  ADD COLUMN IF NOT EXISTS vehicle_plate TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS driver_ratings (
+  id TEXT PRIMARY KEY,
+  ride_id TEXT NOT NULL REFERENCES rides(id) ON DELETE CASCADE,
+  passenger_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT driver_ratings_one_per_passenger_per_ride
+    UNIQUE (ride_id, passenger_id)
+);
+
+CREATE INDEX IF NOT EXISTS driver_ratings_ride_idx
+  ON driver_ratings (ride_id);

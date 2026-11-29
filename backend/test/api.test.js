@@ -23,7 +23,7 @@ const register = async (name, gender, email = `${name.toLowerCase()}@lau.edu`) =
   return { token: r.data.token, id: r.data.user.id };
 };
 const future = (h = 5) => new Date(Date.now() + h * 3600_000).toISOString();
-const rideBody = (o = {}) => ({ direction: "toCampus", girlsOnly: false, originArea: "Jounieh", originLabel: "Maameltein exit", campus: "LAU Beirut", meetingPoint: "Lower gate", departAt: future(), returnAt: null, seatsTotal: 2, pricePerSeat: 4, notes: "", tags: [], ...o });
+const rideBody = (o = {}) => ({ direction: "toCampus", girlsOnly: false, originArea: "Jounieh", originLabel: "Maameltein exit", campus: "LAU Beirut", meetingPoint: "Lower gate", vehiclePlate: "B 123456", departAt: future(), returnAt: null, seatsTotal: 2, pricePerSeat: 4, notes: "", tags: [], ...o });
 
 before(async () => {
   await migrate();
@@ -127,6 +127,133 @@ test("bookings: seats, duplicates, roles, cancel cascade", async () => {
   assert.equal(cancelled.data.seatsBooked, 0);
   assert.equal((await patch(driver.token, "confirmed")).data.error.code, "BOOKING_CANCELLED");
   assert.equal((await book(p2.token, 1)).data.error.code, "RIDE_NOT_OPEN");
+});
+
+
+test("vehicle plates, ride completion timing, and passenger driver ratings", async () => {
+  const driver = await register("PlateDriver", "male");
+  const passenger = await register("PlatePassenger", "female");
+  const pendingPassenger = await register("PlatePending", "male");
+
+  assert.equal(
+    (await call("POST", "/api/rides", { token: driver.token, body: rideBody({ vehiclePlate: "X" }) })).status,
+    400
+  );
+
+  const created = await call("POST", "/api/rides", {
+    token: driver.token,
+    body: rideBody({ vehiclePlate: "B 123456" }),
+  });
+  assert.equal(created.status, 201);
+  const rideId = created.data.id;
+  assert.equal(created.data.vehiclePlate, "B 123456");
+
+  const edited = await call("PUT", `/api/rides/${rideId}`, {
+    token: driver.token,
+    body: rideBody({ vehiclePlate: "NEW 987", pricePerSeat: 6 }),
+  });
+  assert.equal(edited.status, 200);
+  assert.equal(edited.data.vehiclePlate, "NEW 987");
+
+  const firstBooking = await call("POST", `/api/rides/${rideId}/bookings`, {
+    token: passenger.token,
+    body: { seats: 1 },
+  });
+  assert.equal(firstBooking.status, 201);
+  assert.equal((await call("PATCH", `/api/bookings/${firstBooking.data.id}/status`, {
+    token: driver.token,
+    body: { status: "confirmed" },
+  })).status, 200);
+
+  const pendingBooking = await call("POST", `/api/rides/${rideId}/bookings`, {
+    token: pendingPassenger.token,
+    body: { seats: 1 },
+  });
+  assert.equal(pendingBooking.status, 201);
+
+  const tooEarly = await call("PATCH", `/api/rides/${rideId}/status`, {
+    token: driver.token,
+    body: { status: "completed" },
+  });
+  assert.equal(tooEarly.status, 409);
+  assert.equal(tooEarly.data.error.code, "RIDE_NOT_FINISHED");
+
+  assert.equal((await call("POST", `/api/rides/${rideId}/rating`, {
+    token: passenger.token,
+    body: { rating: 5 },
+  })).status, 409);
+
+  await query("UPDATE rides SET depart_at = now() - interval '2 hours' WHERE id = $1", [rideId]);
+  const completed = await call("PATCH", `/api/rides/${rideId}/status`, {
+    token: driver.token,
+    body: { status: "completed" },
+  });
+  assert.equal(completed.status, 200);
+  assert.equal(completed.data.status, "completed");
+
+  const invalidRating = await call("POST", `/api/rides/${rideId}/rating`, {
+    token: passenger.token,
+    body: { rating: 6 },
+  });
+  assert.equal(invalidRating.status, 400);
+
+  const unauthorizedRating = await call("POST", `/api/rides/${rideId}/rating`, {
+    token: pendingPassenger.token,
+    body: { rating: 4 },
+  });
+  assert.equal(unauthorizedRating.status, 403);
+
+  const rated = await call("POST", `/api/rides/${rideId}/rating`, {
+    token: passenger.token,
+    body: { rating: 5 },
+  });
+  assert.equal(rated.status, 201);
+  assert.equal(rated.data.rating, 5);
+
+  const duplicate = await call("POST", `/api/rides/${rideId}/rating`, {
+    token: passenger.token,
+    body: { rating: 4 },
+  });
+  assert.equal(duplicate.status, 409);
+  assert.equal(duplicate.data.error.code, "ALREADY_RATED");
+
+  const mine = await call("GET", "/api/bookings/mine", { token: passenger.token });
+  assert.equal(mine.data.asPassenger[0].myRating, 5);
+
+  const publicRide = await call("GET", `/api/rides/${rideId}`);
+  assert.equal(publicRide.data.vehiclePlate, "NEW 987");
+  assert.equal(publicRide.data.driver.rating, 5);
+  assert.equal(publicRide.data.driver.ratingCount, 1);
+
+  const publicProfile = await call("GET", `/api/users/${driver.id}`);
+  assert.equal(publicProfile.data.rating, 5);
+  assert.equal(publicProfile.data.ratingCount, 1);
+
+  // A cancelled ride must never accept a driver rating.
+  const cancelledRide = await call("POST", "/api/rides", {
+    token: driver.token,
+    body: rideBody(),
+  });
+  assert.equal(cancelledRide.status, 201);
+
+  const cancelledBooking = await call("POST", `/api/rides/${cancelledRide.data.id}/bookings`, {
+    token: passenger.token,
+    body: { seats: 1 },
+  });
+  assert.equal(cancelledBooking.status, 201);
+
+  const cancellation = await call("PATCH", `/api/rides/${cancelledRide.data.id}/status`, {
+    token: driver.token,
+    body: { status: "cancelled" },
+  });
+  assert.equal(cancellation.status, 200);
+
+  const ratingAfterCancellation = await call("POST", `/api/rides/${cancelledRide.data.id}/rating`, {
+    token: passenger.token,
+    body: { rating: 5 },
+  });
+  assert.equal(ratingAfterCancellation.status, 409);
+  assert.equal(ratingAfterCancellation.data.error.code, "RIDE_NOT_COMPLETED");
 });
 
 test("concurrency: the last seat can only be taken once", async () => {

@@ -55,6 +55,7 @@ export const rideSchema = z.object({
   originLabel: text(5, 160, "Pickup point"),
   campus: z.enum(CAMPUSES, { error: "Choose LAU Beirut or LAU Byblos." }),
   meetingPoint: text(3, 120, "Meeting point"),
+  vehiclePlate: text(2, 20, "Vehicle plate"),
   departAt: isoDate("departAt"),
   returnAt: isoDate("returnAt").nullable().optional().transform((v) => v ?? null),
   seatsTotal: z.number({ error: "seatsTotal must be a number." }).int("seatsTotal must be a whole number.").min(1, "Offer between 1 and 6 seats.").max(6, "Offer between 1 and 6 seats."),
@@ -66,6 +67,10 @@ export const rideSchema = z.object({
 });
 
 export const rideStatusSchema = z.object({ status: z.enum(["cancelled", "completed"], { error: "status must be cancelled or completed." }) });
+
+export const driverRatingSchema = z.object({
+  rating: z.number({ error: "Rating must be a number." }).int("Rating must be a whole number.").min(1, "Rating must be between 1 and 5.").max(5, "Rating must be between 1 and 5."),
+});
 
 export const createBookingSchema = z.object({
   seats: z.number({ error: "seats must be a number." }).int().min(1, "Book at least 1 seat.").max(6),

@@ -16,7 +16,13 @@ const isLive = (s) => s === "pending" || s === "confirmed";
  *  - asDriver:    requests on rides I posted (with the passenger, incl. phone, and the ride embedded)
  */
 router.get("/mine", requireAuth, async (req, res) => {
-  const mine = await query("SELECT * FROM bookings WHERE passenger_id = $1 ORDER BY created_at DESC", [req.user.id]);
+  const mine = await query(
+    `SELECT b.*, dr.rating AS my_rating
+     FROM bookings b
+     LEFT JOIN driver_ratings dr ON dr.ride_id = b.ride_id AND dr.passenger_id = b.passenger_id
+     WHERE b.passenger_id = $1 ORDER BY b.created_at DESC`,
+    [req.user.id]
+  );
   const incoming = await query(
     `SELECT b.*, p.name AS p_name, p.campus AS p_campus, p.gender AS p_gender, p.rating AS p_rating, p.verified AS p_verified, p.bio AS p_bio, p.car AS p_car, p.joined_at AS p_joined_at, p.phone AS p_phone
      FROM bookings b JOIN rides r ON r.id = b.ride_id JOIN users p ON p.id = b.passenger_id

@@ -8,17 +8,34 @@ import { ApiError } from "../utils.js";
 
 const router = Router();
 
+const USER_WITH_DRIVER_RATING = `
+  SELECT u.*,
+    COALESCE((
+      SELECT ROUND(AVG(dr.rating)::numeric, 1)
+      FROM driver_ratings dr
+      JOIN rides r ON r.id = dr.ride_id
+      WHERE r.driver_id = u.id
+    ), 0)::numeric AS driver_rating,
+    (
+      SELECT COUNT(*)::int
+      FROM driver_ratings dr
+      JOIN rides r ON r.id = dr.ride_id
+      WHERE r.driver_id = u.id
+    ) AS rating_count
+  FROM users u
+`;
+
 /** GET /api/users: public profiles (no e-mail/phone). Optional ?campus= filter. */
 router.get("/", async (req, res) => {
   const { rows } = req.query.campus
-    ? await query("SELECT * FROM users WHERE campus = $1 ORDER BY name", [String(req.query.campus)])
-    : await query("SELECT * FROM users ORDER BY name");
+    ? await query(`${USER_WITH_DRIVER_RATING} WHERE u.campus = $1 ORDER BY u.name`, [String(req.query.campus)])
+    : await query(`${USER_WITH_DRIVER_RATING} ORDER BY u.name`);
   res.json(rows.map(publicUser));
 });
 
 /** GET /api/users/:id: one public profile (used by the driver page). */
 router.get("/:id", async (req, res) => {
-  const { rows } = await query("SELECT * FROM users WHERE id = $1", [req.params.id]);
+  const { rows } = await query(`${USER_WITH_DRIVER_RATING} WHERE u.id = $1`, [req.params.id]);
   if (!rows[0]) throw new ApiError(404, "User not found.", "NOT_FOUND");
   res.json(publicUser(rows[0]));
 });

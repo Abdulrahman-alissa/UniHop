@@ -14,7 +14,7 @@ const toDate = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${
 const toTime = (iso) => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const combine = (date, time) => (date && time ? new Date(`${date}T${time}`).toISOString() : null);
 const todayStr = () => toDate(new Date().toISOString());
-const EMPTY = { direction: "toCampus", girlsOnly: false, originArea: "", originLabel: "", campus: "", meetingPoint: "", departDate: todayStr(), departTime: "07:30", hasReturn: true, returnTime: "17:30", seatsTotal: "3", pricePerSeat: "4", notes: "", tags: [] };
+const EMPTY = { direction: "toCampus", girlsOnly: false, originArea: "", originLabel: "", campus: "", meetingPoint: "", vehiclePlate: "", departDate: todayStr(), departTime: "07:30", hasReturn: true, returnTime: "17:30", seatsTotal: "3", pricePerSeat: "4", notes: "", tags: [] };
 
 const Fieldset = ({ legend, children, first }) => (
   <fieldset className={`space-y-4 ${first ? "" : "mt-8 border-t border-border pt-6"}`}><legend className="mb-2 font-display text-lg font-extrabold">{legend}</legend>{children}</fieldset>
@@ -33,7 +33,7 @@ export default function RideForm() {
 
   useEffect(() => {
     if (!existing) return;
-    setF({ direction: existing.direction, girlsOnly: existing.girlsOnly, originArea: existing.originArea, originLabel: existing.originLabel, campus: existing.campus, meetingPoint: existing.meetingPoint, departDate: toDate(existing.departAt), departTime: toTime(existing.departAt),
+    setF({ direction: existing.direction, girlsOnly: existing.girlsOnly, originArea: existing.originArea, originLabel: existing.originLabel, campus: existing.campus, meetingPoint: existing.meetingPoint, vehiclePlate: existing.vehiclePlate || "", departDate: toDate(existing.departAt), departTime: toTime(existing.departAt),
       hasReturn: Boolean(existing.returnAt), returnTime: existing.returnAt ? toTime(existing.returnAt) : "17:30", seatsTotal: String(existing.seatsTotal), pricePerSeat: String(existing.pricePerSeat), notes: existing.notes, tags: existing.tags });
     // eslint-disable-next-line
   }, [id]);
@@ -60,6 +60,7 @@ export default function RideForm() {
     if (f.originLabel.trim().length < 5) e.originLabel = "Add a precise pickup point (5+ characters).";
     if (!f.campus) e.campus = "Choose LAU Beirut or LAU Byblos.";
     if (f.meetingPoint.trim().length < 3) e.meetingPoint = "Where on campus?";
+    if (f.vehiclePlate.trim().length < 2 || f.vehiclePlate.trim().length > 20) e.vehiclePlate = "Enter a vehicle plate (2–20 characters).";
     const depart = combine(f.departDate, f.departTime);
     if (!depart) e.departTime = "Set a departure date and time.";
     else if (new Date(depart) < Date.now() - 60000) e.departTime = "Departure must be in the future.";
@@ -82,7 +83,7 @@ export default function RideForm() {
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length) return toast("error", "Check the highlighted fields", "A few details need your attention.");
-    const draft = { direction: f.direction, girlsOnly: f.girlsOnly, originArea: f.originArea.trim(), originLabel: f.originLabel.trim(), campus: f.campus, meetingPoint: f.meetingPoint.trim(), departAt: combine(f.departDate, f.departTime),
+    const draft = { direction: f.direction, girlsOnly: f.girlsOnly, originArea: f.originArea.trim(), originLabel: f.originLabel.trim(), campus: f.campus, meetingPoint: f.meetingPoint.trim(), vehiclePlate: f.vehiclePlate.trim(), departAt: combine(f.departDate, f.departTime),
       returnAt: f.hasReturn ? combine(f.departDate, f.returnTime) : null, seatsTotal: Number(f.seatsTotal), pricePerSeat: Number(f.pricePerSeat), notes: f.notes.trim(), tags: f.tags };
     setBusy(true);
     const res = isEdit ? await updateRide(id, draft) : await createRide(draft);
@@ -131,6 +132,11 @@ export default function RideForm() {
             <CheckboxRow id="return" label="I also drive back" description="Add a return leg on the same day." checked={f.hasReturn} onChange={(e) => set("hasReturn", e.target.checked)} />
             {f.hasReturn && <TextInput id="rtime" label="Return time" type="time" value={f.returnTime} onChange={(e) => set("returnTime", e.target.value)} error={errors.returnTime} />}
           </Fieldset>
+          <Fieldset legend="Vehicle">
+            <TextInput id="plate" label="Vehicle plate" placeholder="e.g. B 123456"
+              value={f.vehiclePlate} onChange={(e) => set("vehiclePlate", e.target.value)}
+              error={errors.vehiclePlate} hint="Shown to students who book this ride." />
+          </Fieldset>
           <Fieldset legend="Seats and fare">
             <div className="grid gap-4 sm:grid-cols-2">
               <SelectInput id="seats" label="Seats you can offer" value={f.seatsTotal} onChange={(e) => set("seatsTotal", e.target.value)} options={[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: `${n} seat${n > 1 ? "s" : ""}` }))} error={errors.seatsTotal} hint={isEdit && existing.seatsBooked ? `${existing.seatsBooked} already booked` : undefined} />
@@ -163,6 +169,7 @@ export default function RideForm() {
             <dl className="tnum mt-4 space-y-2.5 text-sm">
               <div className="flex justify-between gap-3"><dt className="flex items-center gap-2 text-muted-foreground"><CalendarDays className="h-4 w-4" aria-hidden />Departs</dt><dd className="font-semibold">{f.departDate} · {f.departTime}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Return</dt><dd className="font-semibold">{f.hasReturn ? f.returnTime : "One way"}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Vehicle plate</dt><dd className="font-semibold">{f.vehiclePlate || "Not set"}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Seats offered</dt><dd className="font-semibold">{f.seatsTotal}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Fare per seat</dt><dd className="font-semibold">{formatPrice(Number(f.pricePerSeat) || 0)}</dd></div>
             </dl>
