@@ -548,33 +548,6 @@ export default function Auth({ initialMode }) {
               </div>
             </form>
 
-            {/* Demo account */}
-            {!isRegister && (
-              <div className="mt-6 rounded-xl border border-dashed border-accent/50 bg-accent-soft/50 p-4">
-                <p className="flex items-start gap-2 text-sm leading-6">
-                  <Info
-                    className="mt-1 h-4 w-4 shrink-0 text-accent-strong"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <strong>Want to try UniHop?</strong>
-                    <br />
-                    Use the demo account to explore the ride board.
-                  </span>
-                </p>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  fullWidth
-                  className="mt-3"
-                  onClick={fillDemo}
-                >
-                  Fill demo credentials
-                </Button>
-              </div>
-            )}
-
             <p className="mt-6 text-center text-sm leading-6 text-muted-foreground">
               Prefer to look around?{" "}
               <Link
