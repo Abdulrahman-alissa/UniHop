@@ -37,6 +37,7 @@ export default function Auth({ initialMode }) {
   const [form, setForm] = useState({
     name: "",
     email: "",
+    phone: "",
     password: "",
     confirm: "",
     campus: "",
@@ -97,6 +98,16 @@ export default function Auth({ initialMode }) {
     }
 
     if (isRegister) {
+      const phone = form.phone.trim();
+      const digits = phone.replace(/\D/g, "");
+      if (!phone) {
+        validationErrors.phone = "Enter your phone number.";
+      } else if (!/^[0-9+\s()-]+$/.test(phone) || digits.length < 7 || digits.length > 15 || phone.length > 25) {
+        validationErrors.phone = "Enter a valid phone number (7–15 digits).";
+      }
+    }
+
+    if (isRegister) {
       if (form.password.length < 8) {
         validationErrors.password = "Use at least 8 characters.";
       } else if (
@@ -137,6 +148,7 @@ export default function Auth({ initialMode }) {
       ? await register({
           name: form.name.trim(),
           email: form.email.trim(),
+          phone: form.phone.trim(),
           password: form.password,
           campus: form.campus,
           gender: form.gender,
@@ -377,6 +389,19 @@ export default function Auth({ initialMode }) {
                 }
                 error={errors.email}
               />
+              {isRegister && (
+                <TextInput
+                  id="phone"
+                  label="Phone number"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="e.g. +961 70 123 456"
+                  value={form.phone}
+                  onChange={(event) => updateField("phone", event.target.value)}
+                  error={errors.phone}
+                />
+              )}
 
               {isRegister && (
                 <>
