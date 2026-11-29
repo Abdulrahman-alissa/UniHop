@@ -9,11 +9,10 @@ Student ride-share for LAU Beirut and LAU Byblos. Students driving to campus pos
 | | Link |
 |---|---|
 | Live frontend | https://unihop-black.vercel.app |
-| Live backend API | _paste your Render URL here, e.g. https://unihop-api.onrender.com_ |
-| Swagger (API docs and testing) | _backend URL_`/api/docs` |
+| Live backend API | https://unihop-api.unihop-api-abdulrahman.workers.dev |
+| Swagger (API docs and testing) | https://unihop-api.unihop-api-abdulrahman.workers.dev/api/docs |
 | Repository | https://github.com/Abdulrahman-alissa/UniHop |
 
-> The free Render plan puts the API to sleep after inactivity. The first request can take up to a minute; the app shows a "waking up the server" message while it waits.
 
 **Demo logins** (password `carpool123` for all): `test.female@lau.edu`, `test.female2@lau.edu`, `test.male@lau.edu`, `test.male2@lau.edu`
 
@@ -187,15 +186,7 @@ Ride response adds `id, driverId, status, postedAt, seatsBooked, seatsLeft, isFu
 
 ## Screenshots
 
-| Home | Ride list |
-|---|---|
-| ![Home](docs/screenshots/01-home.png) | ![Ride list](docs/screenshots/02-ride-list.png) |
-| **Ride details** | **Dashboard** |
-| ![Ride details](docs/screenshots/03-ride-details.png) | ![Dashboard](docs/screenshots/04-dashboard.png) |
-| **Post a ride** | **Swagger** |
-| ![Post a ride](docs/screenshots/05-post-ride.png) | ![Swagger](docs/screenshots/06-swagger.png) |
-
-_Add a short GIF of the deployed app (register, post a ride, book it with a second account, confirm) here._
+docs/screenshots
 
 ## Team contributions
 
