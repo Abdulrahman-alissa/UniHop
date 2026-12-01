@@ -75,3 +75,11 @@ CREATE TABLE IF NOT EXISTS driver_ratings (
 
 CREATE INDEX IF NOT EXISTS driver_ratings_ride_idx
   ON driver_ratings (ride_id);
+
+-- Email verification: new accounts must click the link e-mailed to them before they can sign in.
+-- Existing rows are treated as verified; the default flips to FALSE for new rows.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE users ALTER COLUMN email_verified SET DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS verify_token_hash TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS verify_expires TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS users_verify_token_idx ON users (verify_token_hash);

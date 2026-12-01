@@ -24,5 +24,10 @@ export const config = {
   corsOrigins: (env.CORS_ORIGIN || "*").split(",").map((s) => s.trim()).filter(Boolean),
   // Registration is limited to this e-mail domain, matching the Phase 1 form. Set to "" to allow any.
   emailDomain: env.ALLOWED_EMAIL_DOMAIN === undefined ? "lau.edu" : env.ALLOWED_EMAIL_DOMAIN,
+  // Email verification. Provider order: Resend (RESEND_API_KEY), then SMTP (SMTP_HOST). With neither, the verification link is printed to the server console (dev/test).
+  appUrl: (env.APP_URL || "http://localhost:5173").replace(/\/$/, ""),
+  mailFrom: env.MAIL_FROM || "UniHop <no-reply@unihop.local>",
+  resendApiKey: env.RESEND_API_KEY || "",
+  smtp: { host: env.SMTP_HOST || "", port: Number(env.SMTP_PORT) || 587, user: env.SMTP_USER || "", pass: env.SMTP_PASS || "" },
   autoSeed: env.AUTO_SEED !== "false" && !isTest,
 };

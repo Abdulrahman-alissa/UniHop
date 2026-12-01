@@ -124,7 +124,7 @@ export function StoreProvider({ children }) {
     catch (e) { return fail(e); }
   };
   const register = async (data) => {
-    try { await startSession(await api.post("/auth/register", data)); return ok(); }
+    try { const r = await api.post("/auth/register", data); return ok({ needsVerification: !!r?.needsVerification, email: r?.email }); }
     catch (e) { return fail(e); }
   };
 

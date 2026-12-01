@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { api } from "../lib/api";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   CheckCircle2,
@@ -33,6 +34,8 @@ export default function Auth({ initialMode }) {
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
+  const [pendingEmail, setPendingEmail] = useState(""); // set after sign-up or a blocked login: shows the "check your inbox" panel
+  const [resending, setResending] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -157,7 +160,16 @@ export default function Auth({ initialMode }) {
     setBusy(false);
 
     if (!result.ok) {
+      if (result.code === "EMAIL_NOT_VERIFIED") {
+        setPendingEmail(form.email.trim());
+        return;
+      }
       setFormError(result.error);
+      return;
+    }
+
+    if (result.needsVerification) {
+      setPendingEmail(form.email.trim());
       return;
     }
 
@@ -168,6 +180,23 @@ export default function Auth({ initialMode }) {
     );
 
     navigate(next, { replace: true });
+  };
+
+  const resend = async () => {
+    setResending(true);
+    try {
+      await api.post("/auth/resend-verification", { email: pendingEmail });
+      toast("success", "Email sent", "Check your inbox (and spam folder) for the new link.");
+    } catch (e) {
+      toast("error", "Could not send", e.message);
+    }
+    setResending(false);
+  };
+
+  const backToSignIn = () => {
+    setPendingEmail("");
+    setMode("login");
+    setForm((f) => ({ ...f, password: "", confirm: "" }));
   };
 
   const fillDemo = () => {
@@ -306,6 +335,19 @@ export default function Auth({ initialMode }) {
               </div>
             )}
 
+            {pendingEmail ? (
+              <div role="status" className="rounded-2xl border border-border bg-secondary/50 p-5 sm:p-6">
+                <h1 className="font-display text-2xl font-extrabold">Check your inbox</h1>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base">
+                  We sent a verification link to <strong className="break-all text-foreground">{pendingEmail}</strong>.
+                  Open it to activate your account, then sign in. The link expires in 24 hours.
+                </p>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <Button variant="accent" onClick={backToSignIn}>I verified, sign in</Button>
+                  <Button variant="outline" loading={resending} onClick={resend}>Resend email</Button>
+                </div>
+              </div>
+            ) : (<>
             <div>
               <p className="text-sm font-bold text-accent-strong">
                 WELCOME TO UNI HOP
@@ -586,6 +628,7 @@ export default function Auth({ initialMode }) {
             <p className="mt-6 text-center text-xs text-muted-foreground">
               UniHop · Rides by students, for students.
             </p>
+            </>)}
           </div>
         </section>
       </div>

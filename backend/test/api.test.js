@@ -20,7 +20,11 @@ const call = async (method, path, { token, body } = {}) => {
 const register = async (name, gender, email = `${name.toLowerCase()}@lau.edu`) => {
   const r = await call("POST", "/api/auth/register", { body: { name, email, password: "carpool123", phone: "+961 70 000 000", campus: "LAU Beirut", gender } });
   assert.equal(r.status, 201);
-  return { token: r.data.token, id: r.data.user.id };
+  assert.equal(r.data.token, undefined); // no session until the e-mail is verified
+  await query("UPDATE users SET email_verified = TRUE WHERE email = $1", [email]);
+  const l = await call("POST", "/api/auth/login", { body: { email, password: "carpool123" } });
+  assert.equal(l.status, 200);
+  return { token: l.data.token, id: l.data.user.id };
 };
 const future = (h = 5) => new Date(Date.now() + h * 3600_000).toISOString();
 const rideBody = (o = {}) => ({ direction: "toCampus", girlsOnly: false, originArea: "Jounieh", originLabel: "Maameltein exit", campus: "LAU Beirut", meetingPoint: "Lower gate", vehiclePlate: "B 123456", departAt: future(), returnAt: null, seatsTotal: 2, pricePerSeat: 4, notes: "", tags: [], ...o });
@@ -51,6 +55,24 @@ test("auth: register, duplicate, validation, login, me, hashing", async () => {
   const { rows } = await query("SELECT password_hash FROM users WHERE email='sara@lau.edu'");
   assert.match(rows[0].password_hash, /^\$2[aby]\$/); // bcrypt
   assert.equal((await call("GET", "/api/auth/me", { token: "garbage" })).status, 401);
+});
+
+test("auth: unverified accounts cannot sign in until the link is used", async () => {
+  const email = "verifyme@lau.edu";
+  const reg = await call("POST", "/api/auth/register", { body: { name: "Verify Me", email, password: "carpool123", phone: "+961 70 000 000", campus: "LAU Beirut", gender: "male" } });
+  assert.equal(reg.status, 201);
+  assert.equal(reg.data.needsVerification, true);
+  const blocked = await call("POST", "/api/auth/login", { body: { email, password: "carpool123" } });
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.data.error.code, "EMAIL_NOT_VERIFIED");
+  assert.equal((await call("POST", "/api/auth/verify-email", { body: { token: "x".repeat(64) } })).status, 400);
+  // issue a known token through the resend endpoint, then use it
+  await call("POST", "/api/auth/resend-verification", { body: { email } });
+  const raw = "a".repeat(64);
+  await query("UPDATE users SET verify_token_hash = encode(sha256($2::bytea),'hex') WHERE email = $1", [email, raw]);
+  assert.equal((await call("POST", "/api/auth/verify-email", { body: { token: raw } })).status, 200);
+  assert.equal((await call("POST", "/api/auth/verify-email", { body: { token: raw } })).status, 400); // single use
+  assert.equal((await call("POST", "/api/auth/login", { body: { email, password: "carpool123" } })).status, 200);
 });
 
 test("rides: create needs auth, only owner edits/cancels/deletes", async () => {

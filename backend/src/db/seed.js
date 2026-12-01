@@ -55,7 +55,7 @@ export async function seed({ reset = false } = {}) {
     if (existing.rows[0]) { ids[u.key] = existing.rows[0].id; continue; }
     ids[u.key] = newId();
     await query(
-      `INSERT INTO users (id, name, email, password_hash, campus, gender, rating, verified, phone, bio, car, joined_at) VALUES ($1,$2,$3,$4,$5,$6,$7,TRUE,$8,$9,$10,$11)`,
+      `INSERT INTO users (id, name, email, password_hash, campus, gender, rating, verified, phone, bio, car, joined_at, email_verified) VALUES ($1,$2,$3,$4,$5,$6,$7,TRUE,$8,$9,$10,$11,TRUE)`,
       [ids[u.key], u.name, u.email, hash, u.campus, u.gender, u.rating, u.phone, u.bio, u.car ? JSON.stringify(u.car) : null, u.joined]
     );
   }

@@ -8,6 +8,7 @@ import RideDetails from "./pages/RideDetails";
 import RideForm from "./pages/RideForm";
 import Dashboard from "./pages/Dashboard";
 import Auth from "./pages/Auth";
+import VerifyEmail from "./pages/VerifyEmail";
 import Driver from "./pages/Driver";
 import NotFound from "./pages/NotFound";
 import ApiGate from "./components/ApiGate";
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/auth" element={<Auth />} />
           <Route path="/login" element={<Auth initialMode="login" />} />
           <Route path="/register" element={<Auth initialMode="register" />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/drivers/:id" element={<Driver />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
